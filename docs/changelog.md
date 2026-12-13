@@ -17,7 +17,7 @@ To avoid breaking changes breaking your code, install this library fixed to a sp
 
 ## Unreleased
 
-- ...
+- Fix: Expand tasks that have a `DTSTART` but no `DUE` without adding a deadline. Keep `DURATION` when present. See [Issue 315](https://github.com/PyCalendar/recurring-ical-events/issues/315).
 
 ## v3.10.4
 
