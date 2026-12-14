@@ -34,7 +34,7 @@ class TodoAdapter(ComponentAdapter):
         return "DUE"
 
     def _set_end(self, component: Component, stop: Time | None) -> None:
-        if "DUE" in component or "DTSTART" not in self._component:
+        if "DUE" in self._component or "DTSTART" not in self._component:
             super()._set_end(component, stop)
             return
         if stop is None:
