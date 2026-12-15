@@ -18,6 +18,7 @@ To avoid breaking changes breaking your code, install this library fixed to a sp
 ## Unreleased
 
 - Fix: Expand tasks that have a `DTSTART` but no `DUE` without adding a deadline. Keep `DURATION` when present. See [Issue 315](https://github.com/PyCalendar/recurring-ical-events/issues/315).
+  On these occurrences, `todo["DUE"]` now raises `KeyError`. Use `todo.get("DUE")` if the deadline is optional.
 
 ## v3.10.4
 
