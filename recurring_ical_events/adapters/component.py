@@ -107,7 +107,11 @@ class ComponentAdapter(ABC):
     ):
         """Create a shallow copy of the source event and modify some attributes."""
         copied_component = self._component.copy()
-        copied_component["DTSTART"] = vDDDTypes(self.start if start is None else start)
+        effective_start = self.start if start is None else start
+        # DTSTART is optional in VTODO and VJOURNAL. Do not invent one
+        # (e.g. from DUE) for components that do not have one.
+        if "DTSTART" in self._component:
+            copied_component["DTSTART"] = vDDDTypes(effective_start)
         copied_component.pop("DURATION", None)  # remove duplication in event length
         if self.end_property is not None:
             copied_component[self.end_property] = vDDDTypes(
@@ -122,15 +126,13 @@ class ComponentAdapter(ABC):
         if self.this_and_future:
             copied_component["RECURRENCE-ID"] = vDDDTypes(
                 normalize_pytz(
-                    copied_component["DTSTART"].dt - self.move_recurrences_by
+                    effective_start - self.move_recurrences_by
                 )
             )
             if keep_recurrence_attributes:
                 copied_component["RECURRENCE-ID"].params["RANGE"] = "THISANDFUTURE"
         elif "RECURRENCE-ID" not in copied_component:
-            copied_component["RECURRENCE-ID"] = vDDDTypes(
-                copied_component["DTSTART"].dt
-            )
+            copied_component["RECURRENCE-ID"] = vDDDTypes(effective_start)
         return copied_component
 
     @cached_property
