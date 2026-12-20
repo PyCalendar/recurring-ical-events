@@ -23,3 +23,64 @@ def test_due_only_todo_keeps_no_dtstart():
 
     assert "DTSTART" not in occurrence
     assert occurrence["DUE"].dt == date(2026, 1, 8)
+
+
+def _due_only_todo_with_alarm(related):
+    from datetime import timedelta
+
+    from icalendar import Alarm
+    from icalendar.prop import vDuration
+
+    todo = Todo()
+    todo.add("UID", "due-only-alarm")
+    todo.add("DTSTAMP", datetime(2026, 1, 1, tzinfo=timezone.utc))
+    todo.add("DUE", datetime(2026, 1, 8, 10, 0, tzinfo=timezone.utc))
+    alarm = Alarm()
+    alarm.add("ACTION", "DISPLAY")
+    alarm.add("DESCRIPTION", "reminder")
+    alarm["TRIGGER"] = vDuration(timedelta(minutes=-30))
+    if related is not None:
+        alarm["TRIGGER"].params["RELATED"] = related
+    todo.add_component(alarm)
+    calendar = Calendar()
+    calendar.add_component(todo)
+    return calendar
+
+
+def _occurrence(calendar):
+    query = recurring_ical_events.of(calendar, components=["VTODO"])
+    (occurrence,) = query.between(
+        datetime(2026, 1, 7, tzinfo=timezone.utc),
+        datetime(2026, 1, 10, tzinfo=timezone.utc),
+    )
+    return occurrence
+
+
+def test_due_only_todo_alarm_trigger_becomes_absolute():
+    # Without DTSTART, a relative TRIGGER has nothing to relate to;
+    # the alarm instant (DUE - 30min) must be preserved absolutely.
+    occurrence = _occurrence(_due_only_todo_with_alarm(None))
+    assert "DTSTART" not in occurrence
+    (alarm,) = occurrence.walk("VALARM")
+    assert alarm.decoded("TRIGGER") == datetime(
+        2026, 1, 8, 9, 30, tzinfo=timezone.utc
+    )
+
+
+def test_due_only_todo_alarm_related_end_becomes_absolute():
+    occurrence = _occurrence(_due_only_todo_with_alarm("END"))
+    assert "DTSTART" not in occurrence
+    (alarm,) = occurrence.walk("VALARM")
+    assert alarm.decoded("TRIGGER") == datetime(
+        2026, 1, 8, 9, 30, tzinfo=timezone.utc
+    )
+
+
+def test_due_only_todo_source_alarm_is_not_modified():
+    calendar = _due_only_todo_with_alarm("END")
+    _occurrence(calendar)
+    (alarm,) = calendar.walk("VALARM")
+    from datetime import timedelta
+
+    assert alarm["TRIGGER"].dt == timedelta(minutes=-30)
+    assert alarm["TRIGGER"].params["RELATED"] == "END"

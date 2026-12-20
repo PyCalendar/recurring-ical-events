@@ -122,6 +122,12 @@ class ComponentAdapter(ABC):
                 if attribute in copied_component:
                     del copied_component[attribute]
         for subcomponent in self._component.subcomponents:
+            if "DTSTART" not in self._component:
+                subcomponent = self._absolutize_alarm_trigger(
+                    subcomponent,
+                    effective_start,
+                    self.end if stop is None else stop,
+                )
             copied_component.add_component(subcomponent)
         if self.this_and_future:
             copied_component["RECURRENCE-ID"] = vDDDTypes(
@@ -134,6 +140,29 @@ class ComponentAdapter(ABC):
         elif "RECURRENCE-ID" not in copied_component:
             copied_component["RECURRENCE-ID"] = vDDDTypes(effective_start)
         return copied_component
+
+    @staticmethod
+    def _absolutize_alarm_trigger(subcomponent, start, end):
+        """Rewrite a relative VALARM TRIGGER as an absolute DATE-TIME.
+
+        Without DTSTART (e.g. a DUE-only VTODO), a relative TRIGGER has
+        no start to relate to, so the alarm instant would be lost.
+        RELATED=END relates to the end (DUE), anything else to the
+        effective start of this occurrence.
+        """
+        if subcomponent.name != "VALARM":
+            return subcomponent
+        trigger = subcomponent.get("TRIGGER")
+        if trigger is None or not isinstance(trigger.dt, datetime.timedelta):
+            return subcomponent
+        related = str(trigger.params.get("RELATED", "START")).upper()
+        base = end if related == "END" else start
+        if not isinstance(base, datetime.datetime):
+            base = datetime.datetime.combine(base, datetime.time.min)
+        alarm = subcomponent.copy()
+        alarm.TRIGGER = base + trigger.dt
+        alarm["TRIGGER"].params["VALUE"] = "DATE-TIME"
+        return alarm
 
     @cached_property
     def recurrence_ids(self) -> RecurrenceIDs:
