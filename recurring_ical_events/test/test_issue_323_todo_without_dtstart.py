@@ -84,3 +84,30 @@ def test_due_only_todo_source_alarm_is_not_modified():
 
     assert alarm["TRIGGER"].dt == timedelta(minutes=-30)
     assert alarm["TRIGGER"].params["RELATED"] == "END"
+
+
+def test_due_only_todo_alarm_trigger_is_utc_without_tzid():
+    # RFC 5545 section 3.8.6.3: an absolute TRIGGER DATE-TIME must be
+    # in UTC, without a TZID parameter. DUE 10:00 Europe/Berlin
+    # (UTC+1 in January) minus 30 minutes is 08:30 UTC.
+    ics = (
+        b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\n"
+        b"BEGIN:VTODO\r\nUID:berlin-due\r\nDTSTAMP:20260101T000000Z\r\n"
+        b"DUE;TZID=Europe/Berlin:20260108T100000\r\n"
+        b"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:reminder\r\n"
+        b"TRIGGER;RELATED=END:-PT30M\r\nEND:VALARM\r\n"
+        b"END:VTODO\r\nEND:VCALENDAR\r\n"
+    )
+    calendar = Calendar.from_ical(ics)
+    occurrence = _occurrence(calendar)
+    assert "DTSTART" not in occurrence
+    (alarm,) = occurrence.walk("VALARM")
+    assert alarm.decoded("TRIGGER") == datetime(
+        2026, 1, 8, 8, 30, tzinfo=timezone.utc
+    )
+    trigger_line = next(
+        line
+        for line in occurrence.to_ical().decode().splitlines()
+        if line.startswith("TRIGGER")
+    )
+    assert trigger_line == "TRIGGER;VALUE=DATE-TIME:20260108T083000Z"

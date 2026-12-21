@@ -160,8 +160,15 @@ class ComponentAdapter(ABC):
         if not isinstance(base, datetime.datetime):
             base = datetime.datetime.combine(base, datetime.time.min)
         alarm = subcomponent.copy()
-        alarm.TRIGGER = base + trigger.dt
+        instant = base + trigger.dt
+        if instant.tzinfo is not None:
+            # RFC 5545 section 3.8.6.3: an absolute TRIGGER DATE-TIME
+            # must be in UTC; a TZID parameter is not allowed.
+            instant = instant.astimezone(datetime.timezone.utc)
+        alarm.TRIGGER = instant
         alarm["TRIGGER"].params["VALUE"] = "DATE-TIME"
+        alarm["TRIGGER"].params.pop("TZID", None)
+        alarm["TRIGGER"].params.pop("RELATED", None)
         return alarm
 
     @cached_property
