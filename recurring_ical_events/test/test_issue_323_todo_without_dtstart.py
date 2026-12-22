@@ -5,6 +5,7 @@ See https://github.com/PyCalendar/recurring-ical-events/issues/323
 
 from datetime import date, datetime, timezone
 
+import pytest
 from icalendar import Calendar, Todo
 
 import recurring_ical_events
@@ -111,3 +112,31 @@ def test_due_only_todo_alarm_trigger_is_utc_without_tzid():
         if line.startswith("TRIGGER")
     )
     assert trigger_line == "TRIGGER;VALUE=DATE-TIME:20260108T083000Z"
+
+
+@pytest.mark.parametrize(
+    "due",
+    [
+        "DUE;VALUE=DATE:20260108",
+        "DUE:20260108T100000",
+    ],
+)
+def test_due_only_todo_alarm_trigger_stays_relative_without_timezone(due):
+    ics = (
+        b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\n"
+        b"BEGIN:VTODO\r\nUID:due-only-floating\r\n"
+        b"DTSTAMP:20260101T000000Z\r\n" + due.encode() + b"\r\n"
+        b"BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:reminder\r\n"
+        b"TRIGGER;RELATED=END:-PT30M\r\nEND:VALARM\r\n"
+        b"END:VTODO\r\nEND:VCALENDAR\r\n"
+    )
+    calendar = Calendar.from_ical(ics)
+    query = recurring_ical_events.of(calendar, components=["VTODO"])
+    (occurrence,) = query.between(date(2026, 1, 7), date(2026, 1, 10))
+    assert "DTSTART" not in occurrence
+    trigger_line = next(
+        line
+        for line in occurrence.to_ical().decode().splitlines()
+        if line.startswith("TRIGGER")
+    )
+    assert trigger_line == "TRIGGER;RELATED=END:-PT30M"

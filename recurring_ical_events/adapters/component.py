@@ -148,7 +148,10 @@ class ComponentAdapter(ABC):
         Without DTSTART (e.g. a DUE-only VTODO), a relative TRIGGER has
         no start to relate to, so the alarm instant would be lost.
         RELATED=END relates to the end (DUE), anything else to the
-        effective start of this occurrence.
+        effective start of this occurrence. Only a timezone-aware base
+        can become an absolute trigger, since RFC 5545 section 3.8.6.3
+        requires that form to be in UTC. A floating or date-only base
+        keeps its relative trigger.
         """
         if subcomponent.name != "VALARM":
             return subcomponent
@@ -157,14 +160,20 @@ class ComponentAdapter(ABC):
             return subcomponent
         related = str(trigger.params.get("RELATED", "START")).upper()
         base = end if related == "END" else start
-        if not isinstance(base, datetime.datetime):
-            base = datetime.datetime.combine(base, datetime.time.min)
+        if (
+            not isinstance(base, datetime.datetime)
+            or base.tzinfo is None
+            or base.utcoffset() is None
+        ):
+            # A floating or date-only base has no time zone to convert
+            # from, and RFC 5545 section 3.8.6.3 requires an absolute
+            # TRIGGER DATE-TIME to be in UTC. Keep the trigger relative
+            # instead of writing a floating absolute time.
+            return subcomponent
         alarm = subcomponent.copy()
-        instant = base + trigger.dt
-        if instant.tzinfo is not None:
-            # RFC 5545 section 3.8.6.3: an absolute TRIGGER DATE-TIME
-            # must be in UTC; a TZID parameter is not allowed.
-            instant = instant.astimezone(datetime.timezone.utc)
+        # RFC 5545 section 3.8.6.3: an absolute TRIGGER DATE-TIME
+        # must be in UTC; a TZID parameter is not allowed.
+        instant = (base + trigger.dt).astimezone(datetime.timezone.utc)
         alarm.TRIGGER = instant
         alarm["TRIGGER"].params["VALUE"] = "DATE-TIME"
         alarm["TRIGGER"].params.pop("TZID", None)
