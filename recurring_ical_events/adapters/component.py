@@ -107,7 +107,11 @@ class ComponentAdapter(ABC):
     ):
         """Create a shallow copy of the source event and modify some attributes."""
         copied_component = self._component.copy()
-        copied_component["DTSTART"] = vDDDTypes(self.start if start is None else start)
+        effective_start = self.start if start is None else start
+        # DTSTART is optional in VTODO and VJOURNAL. Do not invent one
+        # (e.g. from DUE) for components that do not have one.
+        if "DTSTART" in self._component:
+            copied_component["DTSTART"] = vDDDTypes(effective_start)
         copied_component.pop("DURATION", None)  # remove duplication in event length
         if self.end_property is not None:
             copied_component[self.end_property] = vDDDTypes(
@@ -118,20 +122,63 @@ class ComponentAdapter(ABC):
                 if attribute in copied_component:
                     del copied_component[attribute]
         for subcomponent in self._component.subcomponents:
+            if "DTSTART" not in self._component:
+                subcomponent = self._absolutize_alarm_trigger(
+                    subcomponent,
+                    effective_start,
+                    self.end if stop is None else stop,
+                )
             copied_component.add_component(subcomponent)
         if self.this_and_future:
             copied_component["RECURRENCE-ID"] = vDDDTypes(
                 normalize_pytz(
-                    copied_component["DTSTART"].dt - self.move_recurrences_by
+                    effective_start - self.move_recurrences_by
                 )
             )
             if keep_recurrence_attributes:
                 copied_component["RECURRENCE-ID"].params["RANGE"] = "THISANDFUTURE"
         elif "RECURRENCE-ID" not in copied_component:
-            copied_component["RECURRENCE-ID"] = vDDDTypes(
-                copied_component["DTSTART"].dt
-            )
+            copied_component["RECURRENCE-ID"] = vDDDTypes(effective_start)
         return copied_component
+
+    @staticmethod
+    def _absolutize_alarm_trigger(subcomponent, start, end):
+        """Rewrite a relative VALARM TRIGGER as an absolute DATE-TIME.
+
+        Without DTSTART (e.g. a DUE-only VTODO), a relative TRIGGER has
+        no start to relate to, so the alarm instant would be lost.
+        RELATED=END relates to the end (DUE), anything else to the
+        effective start of this occurrence. Only a timezone-aware base
+        can become an absolute trigger, since RFC 5545 section 3.8.6.3
+        requires that form to be in UTC. A floating or date-only base
+        keeps its relative trigger.
+        """
+        if subcomponent.name != "VALARM":
+            return subcomponent
+        trigger = subcomponent.get("TRIGGER")
+        if trigger is None or not isinstance(trigger.dt, datetime.timedelta):
+            return subcomponent
+        related = str(trigger.params.get("RELATED", "START")).upper()
+        base = end if related == "END" else start
+        if (
+            not isinstance(base, datetime.datetime)
+            or base.tzinfo is None
+            or base.utcoffset() is None
+        ):
+            # A floating or date-only base has no time zone to convert
+            # from, and RFC 5545 section 3.8.6.3 requires an absolute
+            # TRIGGER DATE-TIME to be in UTC. Keep the trigger relative
+            # instead of writing a floating absolute time.
+            return subcomponent
+        alarm = subcomponent.copy()
+        # RFC 5545 section 3.8.6.3: an absolute TRIGGER DATE-TIME
+        # must be in UTC; a TZID parameter is not allowed.
+        instant = (base + trigger.dt).astimezone(datetime.timezone.utc)
+        alarm.TRIGGER = instant
+        alarm["TRIGGER"].params["VALUE"] = "DATE-TIME"
+        alarm["TRIGGER"].params.pop("TZID", None)
+        alarm["TRIGGER"].params.pop("RELATED", None)
+        return alarm
 
     @cached_property
     def recurrence_ids(self) -> RecurrenceIDs:
