@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING, Generator, Sequence
 from dateutil.rrule import rrule, rruleset, rrulestr
 from icalendar.prop import vDDDTypes
 
-from recurring_ical_events.constants import NEGATIVE_RRULE_COUNT_REGEX
+from recurring_ical_events.constants import (
+    NEGATIVE_RRULE_COUNT_REGEX,
+    ZERO_RRULE_INTERVAL_REGEX,
+)
 from recurring_ical_events.errors import BadRuleStringFormat
 from recurring_ical_events.occurrence import Occurrence
 from recurring_ical_events.util import (
@@ -198,6 +201,7 @@ class Series:
         def rrulestr(self, rule_string) -> rrule:
             """Return an rrulestr with a start. This might fail."""
             rule_string = NEGATIVE_RRULE_COUNT_REGEX.sub("", rule_string)  # Issue 128
+            rule_string = ZERO_RRULE_INTERVAL_REGEX.sub("", rule_string)  # Issue 325
             rule = rrulestr(rule_string, dtstart=self.start, cache=True)
             rule.string = rule_string
             rule.until = until = self._get_rrule_until(rule)
