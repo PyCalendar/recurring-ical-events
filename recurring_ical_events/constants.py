@@ -18,6 +18,7 @@ HERE = Path(__file__).parent
 CALENDARS = HERE / "test" / "calendars"
 
 NEGATIVE_RRULE_COUNT_REGEX = re.compile(r"COUNT=-\d+;?")
+ZERO_RRULE_INTERVAL_REGEX = re.compile(r";INTERVAL=0+(?=;|$)")
 
 __all__ = [
     "CALENDARS",
@@ -26,4 +27,5 @@ __all__ = [
     "DATE_MIN",
     "DATE_MIN_DT",
     "NEGATIVE_RRULE_COUNT_REGEX",
+    "ZERO_RRULE_INTERVAL_REGEX",
 ]
