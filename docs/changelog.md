@@ -17,7 +17,7 @@ To avoid breaking changes breaking your code, install this library fixed to a sp
 
 ## Unreleased
 
-- ...
+- Fix: Alarms of events and to-dos which start or end on a date can be calculated instead of raising `TypeError`. The alarm time is relative to midnight. See [Issue 234](https://github.com/niccokunzmann/python-recurring-ical-events/issues/234).
 
 ## v3.10.4
 
