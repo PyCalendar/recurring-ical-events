@@ -27,9 +27,25 @@ This is the core specification for the occurrences that this library computes:
 
 ### RFC 7529 - Non-Gregorian Recurrence Rules
 
-![RFC 7529 is not implemented](https://img.shields.io/badge/RFC_7529-todo-red)
+![RFC 7529 is partially supported](https://img.shields.io/badge/RFC_7529-partial-yellow)
 
-{rfc}`7529` is not implemented.
+With ``RSCALE=GREGORIAN``, monthly and yearly rules can specify what happens
+when a day of the month does not exist. For example, a monthly event starting
+on January 31, 2024 with ``RRULE:RSCALE=GREGORIAN;FREQ=MONTHLY;SKIP=BACKWARD``
+occurs on February 29 and March 31.
+
+- ``SKIP=OMIT`` (the default) drops the invalid date.
+- ``SKIP=BACKWARD`` uses the last day of the month.
+- ``SKIP=FORWARD`` uses the first day of the next month.
+
+The day may come from ``DTSTART`` or ``BYMONTHDAY``. An annual February 29
+event can therefore move to February 28 or March 1 in a non-leap year.
+When several days move to the same time, the occurrence counts once.
+
+This implements part of {rfc}`7529` section 4.1. Other calendar scales and
+``SKIP`` without ``RSCALE`` are unsupported. Moving invalid days is unsupported
+for ``BYMONTHDAY`` values from -31 to -29 or when days 29 to 31 are combined
+with ``BYDAY``, ``BYWEEKNO``, ``BYYEARDAY`` or ``BYSETPOS``.
 
 ### RFC 7953 - Calendar Availability
 
@@ -63,7 +79,7 @@ themselves change the result of ``at()``, ``between()``, ``after()``, or
 | {rfc}`5545` | Core recurrence, exception, component, and alarm trigger rules. |
 | {rfc}`5546` | iTIP scheduling messages; not used to expand occurrence times. |
 | {rfc}`6868` | Parameter value encoding; handled before recurrence logic. |
-| {rfc}`7529` | Non-Gregorian ``RRULE`` support; affects recurrence calculation but is not implemented. |
+| {rfc}`7529` | Gregorian ``SKIP`` for missing days of the month. |
 | {rfc}`7953` | ``VAVAILABILITY`` and availability calculation; outside the queried components. |
 | {rfc}`7986` | New descriptive properties; no direct effect on occurrence times. |
 | {rfc}`9073` | Event publishing properties, components, and structured data; no direct effect on occurrence times. |

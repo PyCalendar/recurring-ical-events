@@ -17,7 +17,7 @@ To avoid breaking changes breaking your code, install this library fixed to a sp
 
 ## Unreleased
 
-- ...
+- Support Gregorian `SKIP` for monthly and yearly recurrences on missing month days, including February 29. See [Issue 228](https://github.com/PyCalendar/recurring-ical-events/issues/228).
 
 ## v3.10.4
 
