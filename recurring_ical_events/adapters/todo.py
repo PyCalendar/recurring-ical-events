@@ -1,13 +1,23 @@
 """Adapter for VTODO."""
 
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import TYPE_CHECKING
+
 from recurring_ical_events.adapters.component import ComponentAdapter
 from recurring_ical_events.constants import DATE_MAX_DT, DATE_MIN_DT
-from recurring_ical_events.types import Time
 from recurring_ical_events.util import (
     convert_to_datetime,
     is_date,
+    make_comparable,
     normalize_pytz,
 )
+
+if TYPE_CHECKING:
+    from icalendar.cal import Component
+
+    from recurring_ical_events.types import Time
 
 
 class TodoAdapter(ComponentAdapter):
@@ -22,6 +32,24 @@ class TodoAdapter(ComponentAdapter):
     def end_property(self) -> str:
         """DUE"""
         return "DUE"
+
+    def _set_end(self, component: Component, stop: Time | None) -> None:
+        if "DUE" in self._component or "DTSTART" not in self._component:
+            super()._set_end(component, stop)
+            return
+        if stop is None:
+            duration = self.duration
+        else:
+            start, stop = make_comparable((component["DTSTART"].dt, stop))
+            duration = stop - start
+        original_duration = component.pop("DURATION", None)
+        if original_duration is not None:
+            component.add(
+                "DURATION", duration, parameters=deepcopy(original_duration.params)
+            )
+        elif duration:
+            # An RDATE period can supply a duration for this occurrence alone.
+            component.add("DURATION", duration)
 
     @property
     def raw_start(self) -> Time:

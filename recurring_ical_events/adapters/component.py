@@ -108,11 +108,7 @@ class ComponentAdapter(ABC):
         """Create a shallow copy of the source event and modify some attributes."""
         copied_component = self._component.copy()
         copied_component["DTSTART"] = vDDDTypes(self.start if start is None else start)
-        copied_component.pop("DURATION", None)  # remove duplication in event length
-        if self.end_property is not None:
-            copied_component[self.end_property] = vDDDTypes(
-                self.end if stop is None else stop
-            )
+        self._set_end(copied_component, stop)
         if not keep_recurrence_attributes:
             for attribute in self.ATTRIBUTES_TO_DELETE_ON_COPY:
                 if attribute in copied_component:
@@ -132,6 +128,12 @@ class ComponentAdapter(ABC):
                 copied_component["DTSTART"].dt
             )
         return copied_component
+
+    def _set_end(self, component: Component, stop: Time | None) -> None:
+        """Write the end of the occurrence to the copied component."""
+        component.pop("DURATION", None)  # remove duplication in event length
+        if self.end_property is not None:
+            component[self.end_property] = vDDDTypes(self.end if stop is None else stop)
 
     @cached_property
     def recurrence_ids(self) -> RecurrenceIDs:
