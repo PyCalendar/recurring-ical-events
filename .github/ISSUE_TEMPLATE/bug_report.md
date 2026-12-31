@@ -5,7 +5,12 @@ title: 'bug: '
 labels: bug
 assignees: ''
 ---
-<!-- This template is a suggestion. So, you do not have to use it. -->
+<!-- This template is a suggestion. So, you do not have to use it.
+
+However, make sure you follow the AI policy and Code of Conduct:
+https://join.pycal.org
+
+-->
 
 **Describe the bug**
 <!-- A clear and concise description of what the bug is. -->

@@ -22,6 +22,12 @@ Consider donating money to open-source as everyone benefits.
 
 NLNet has supported the development of this library.
 
+## AI Policy & Code of Conduct
+
+We follow the [PyCal AI Policy and Code of Connduct](https://join.pycal.org/).
+You need to agree to those before contributing code or issues.
+Thank you.
+
 ## Improve the documentation
 
 Your help with this documentation is very welcome!
