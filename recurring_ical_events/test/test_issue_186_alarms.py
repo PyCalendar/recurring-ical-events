@@ -85,10 +85,15 @@ def test_collect_alarms_from_todos_relative_to_end(alarms):
     todos = alarms.alarm_removed_and_moved.at((2023, 12, 16, 10))
     assert len(todos) == 1
     todo = todos[0]
-    assert todo.start.replace(tzinfo=None) == datetime(2023, 12, 16, 9, 0)
-    assert len(todo.alarms.times) == 1
-    alarm = todo.alarms.times[0]
-    assert alarm.trigger.replace(tzinfo=None) == datetime(2023, 12, 16, 10, 0)
+    # DUE-only todo: no DTSTART is invented (issue 323)
+    assert "DTSTART" not in todo
+    assert todo.decoded("DUE").replace(tzinfo=None) == datetime(2023, 12, 16, 9, 0)
+    # icalendar cannot compute alarm times without DTSTART, so check
+    # the absolute TRIGGER written into the VALARM instead.
+    (alarm,) = todo.walk("VALARM")
+    assert alarm.decoded("TRIGGER").replace(tzinfo=None) == datetime(
+        2023, 12, 16, 10, 0
+    )
 
 
 def test_todo_occurs(calendars):
@@ -100,7 +105,9 @@ def test_todo_occurs(calendars):
         print()
     assert len(todos) == 1
     todo = todos[0]
-    assert todo.start.replace(tzinfo=None) == datetime(2023, 12, 16, 9, 0)
+    # DUE-only todo: no DTSTART is invented (issue 323)
+    assert "DTSTART" not in todo
+    assert todo.decoded("DUE").replace(tzinfo=None) == datetime(2023, 12, 16, 9, 0)
 
 
 def test_collect_alarms_from_todos_absolute(alarms):
@@ -108,9 +115,13 @@ def test_collect_alarms_from_todos_absolute(alarms):
     todos = alarms.alarm_removed_and_moved.at((2023, 12, 13, 18, 0))
     assert len(todos) == 1
     todo = todos[0]
-    assert len(todo.alarms.times) == 1
-    alarm = todo.alarms.times[0]
-    assert alarm.trigger.replace(tzinfo=None) == datetime(2023, 12, 13, 18, 0)
+    # DUE-only todo: no DTSTART is invented (issue 323), and icalendar
+    # cannot compute alarm times without one.
+    assert "DTSTART" not in todo
+    (alarm,) = todo.walk("VALARM")
+    assert alarm.decoded("TRIGGER").replace(tzinfo=None) == datetime(
+        2023, 12, 13, 18, 0
+    )
 
 
 def test_series_of_events_with_alarms_but_alarm_removed(alarms):
