@@ -17,7 +17,7 @@ To avoid breaking changes breaking your code, install this library fixed to a sp
 
 ## Unreleased
 
-- ...
+- Fix: Expand a rule with `INTERVAL=0` as if the interval were 1 instead of hanging forever. RFC 5545 only allows a positive interval, and `dateutil` does not stop with 0. A rule with `INTERVAL=0` and `COUNT`, which did not hang, now returns all its occurrences instead of only the first. See [Issue 325](https://github.com/PyCalendar/recurring-ical-events/issues/325).
 
 ## v3.10.4
 
