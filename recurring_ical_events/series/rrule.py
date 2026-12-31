@@ -11,6 +11,7 @@ from icalendar.prop import vDDDTypes
 from recurring_ical_events.constants import NEGATIVE_RRULE_COUNT_REGEX
 from recurring_ical_events.errors import BadRuleStringFormat
 from recurring_ical_events.occurrence import Occurrence
+from recurring_ical_events.series.skip import MonthEndRule, gregorian_rule
 from recurring_ical_events.util import (
     compare_greater,
     convert_to_date,
@@ -149,13 +150,19 @@ class Series:
             """The extension of the time span we need for this component's core."""
             return self.core.extend_query_span_by
 
-        def create_rule_with_start(self, rule_string: str) -> rrule:
+        def create_rule_with_start(self, rule_string: str) -> rrule | MonthEndRule:
             """Helper to create an rrule from a rule_string
 
             The rrule is starting at the start of the component.
             Since the creation is a bit more complex,
             this function handles special cases.
             """
+            if "RSCALE=" in rule_string or "SKIP=" in rule_string:
+                return gregorian_rule(rule_string, self.start, self._dateutil_rule)
+            return self._dateutil_rule(rule_string)
+
+        def _dateutil_rule(self, rule_string: str) -> rrule:
+            """Build a dateutil rule, correcting common UNTIL formatting errors."""
             try:
                 return self.rrulestr(rule_string)
             except ValueError:
