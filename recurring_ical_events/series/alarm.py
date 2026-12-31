@@ -11,7 +11,7 @@ from recurring_ical_events.adapters.component import ComponentAdapter
 from recurring_ical_events.occurrence import AlarmOccurrence, Occurrence
 from recurring_ical_events.series.rrule import Series
 from recurring_ical_events.types import Time
-from recurring_ical_events.util import convert_to_datetime
+from recurring_ical_events.util import convert_to_datetime, is_date
 
 
 class AbsoluteAlarmSeries:
@@ -96,7 +96,12 @@ class AlarmSeriesRelativeToStart:
         self, offset: datetime.timedelta, alarm: Alarm, parent: Occurrence
     ) -> Occurrence:
         """Create a new occurrence."""
-        return AlarmOccurrence(offset + parent.start, alarm, parent)
+        return AlarmOccurrence(offset + self._to_datetime(parent.start), alarm, parent)
+
+    @staticmethod
+    def _to_datetime(time: Time) -> datetime.datetime:
+        """The trigger is relative to a time: a date starts at midnight."""
+        return convert_to_datetime(time, None) if is_date(time) else time
 
     def __repr__(self) -> str:
         """repr()"""
@@ -122,7 +127,7 @@ class AlarmSeriesRelativeToEnd(AlarmSeriesRelativeToStart):
         self, offset: datetime.timedelta, alarm: Alarm, parent: Occurrence
     ) -> Occurrence:
         """Create a new occurrence."""
-        return AlarmOccurrence(offset + parent.end, alarm, parent)
+        return AlarmOccurrence(offset + self._to_datetime(parent.end), alarm, parent)
 
 
 __all__ = [
